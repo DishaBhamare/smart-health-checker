@@ -1,10 +1,18 @@
-document.addEventListener("DOMContentLoaded", () => {
 
-  const token = localStorage.getItem("token");
+document.addEventListener("DOMContentLoaded", async () => {
 
-  // 🔐 Protect Page
-  if (!token) {
-    window.location.href = "log.html";
+  // Verify logged-in user using HttpOnly cookie
+  try {
+    const authResponse = await apiFetch("/api/users/me");
+
+    if (!authResponse.ok) {
+      window.location.href = "Log.html";
+      return;
+    }
+
+  } catch (error) {
+    console.error("Authentication error:", error);
+    window.location.href = "Log.html";
     return;
   }
 
@@ -22,39 +30,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-
-      const response = await fetch("https://smart-health-checker.onrender.com/api/users/check", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          userName: localStorage.getItem("userName"),
-          userEmail: localStorage.getItem("userEmail"),
-          symptoms: selectedSymptoms
-        })
-      });
-
+     const response = await apiFetch("/api/checks/check", {
+     method: "POST",
+     headers: {
+      "Content-Type": "application/json"
+    },
+     body: JSON.stringify({
+     userName: localStorage.getItem("userName"),
+     userEmail: localStorage.getItem("userEmail"),
+     symptoms: selectedSymptoms
+    })
+ });
       const data = await response.json();
       console.log("Backend response:", data);
-  
-      
 
       if (!response.ok) {
-        alert(data.message || "Something went wrong");
+        alert(data.error || data.message || "Something went wrong");
         return;
       }
 
-      // ✅ Save full backend result
       localStorage.setItem("diagnosisResult", JSON.stringify(data));
 
-      // Redirect
       window.location.href = "result.html";
-      
 
     } catch (error) {
-      alert("Server error. Make sure backend is running.");
+      console.error("Diagnosis error:", error);
+      alert("Server error. Please try again.");
     }
 
   });

@@ -1,3 +1,4 @@
+
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 
@@ -5,6 +6,28 @@ import jwt from "jsonwebtoken";
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: "7d",
+  });
+};
+
+// Set JWT in HttpOnly Cookie
+// const setTokenCookie = (res, token) => {
+//   res.cookie("token", token, {
+//     httpOnly: true,
+//     secure: process.env.NODE_ENV === "production",
+//     sameSite: "none",
+//     maxAge: 7 * 24 * 60 * 60 * 1000,
+//     path: "/",
+//   });
+// };
+const setTokenCookie = (res, token) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/",
   });
 };
 
@@ -16,24 +39,30 @@ export const registerUser = async (req, res) => {
     const normalizedEmail = email.toLowerCase().trim();
     const cleanPassword = password.trim();
 
-    const userExists = await User.findOne({ email: normalizedEmail });
+    const userExists = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (userExists) {
-      return res.status(400).json({ message: "User already exists" });
+      return res.status(400).json({
+        message: "User already exists",
+      });
     }
 
-    // ❌ DO NOT HASH HERE (model handles it)
     const user = await User.create({
       name,
       email: normalizedEmail,
       password: cleanPassword,
     });
 
+    const token = generateToken(user._id);
+    setTokenCookie(res, token);
+
     res.status(201).json({
       _id: user._id,
       name: user.name,
       email: user.email,
-      token: generateToken(user._id),
+      message: "Registration successful",
     });
 
   } catch (error) {
@@ -49,27 +78,71 @@ export const loginUser = async (req, res) => {
     const normalizedEmail = email.toLowerCase().trim();
     const cleanPassword = password.trim();
 
-    const user = await User.findOne({ email: normalizedEmail });
+    const user = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (!user) {
-      return res.status(401).json({ message: "Invalid email or password" });
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
     }
 
-    // ✅ Use model method
     const isMatch = await user.matchPassword(cleanPassword);
 
     if (!isMatch) {
-      return res.status(401).json({ message: "Invalid email or password" });
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
     }
+
+    const token = generateToken(user._id);
+    setTokenCookie(res, token);
 
     res.status(200).json({
       _id: user._id,
       name: user.name,
       email: user.email,
-      token: generateToken(user._id),
+      message: "Login successful",
     });
 
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
+};
+// ================= LOGOUT USER =================
+// export const logoutUser = async (req, res) => {
+//   res.clearCookie("token", {
+//     httpOnly: true,
+//     secure: process.env.NODE_ENV === "production",
+//     sameSite: "none",
+//     path: "/",
+//   });
+
+//   res.status(200).json({
+//     message: "Logout successful",
+//   });
+// };
+export const logoutUser = async (req, res) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: "lax",
+    path: "/",
+  });
+
+  res.status(200).json({
+    message: "Logout successful",
+  });
+};
+
+export const getCurrentUser = async (req, res) => {
+  res.status(200).json({
+    _id: req.user._id,
+    name: req.user.name,
+    email: req.user.email,
+    role: req.user.role
+  });
 };

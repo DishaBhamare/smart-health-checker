@@ -1,61 +1,77 @@
+
 document.addEventListener("DOMContentLoaded", () => {
+    const raw = localStorage.getItem("diagnosisResult");
 
-  const form = document.getElementById("registerForm");
-
-    function showAlert(message, type) {
-    const alertBox = document.getElementById("alertBox");
-
-    alertBox.className = `alert alert-${type}`;
-    alertBox.textContent = message;
-    alertBox.classList.remove("d-none");
-
-    // auto hide after 3 sec
-    setTimeout(() => {
-      alertBox.classList.add("d-none");
-    }, 3000);
-  }
-
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-
-    const name = document.getElementById("name").value;
-    const email = document.getElementById("email").value;
-    const password = document.getElementById("password").value;
-
-    try {
-      const res = await fetch("https://smart-health-checker.onrender.com/api/users/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ name, email, password })
-      });
-
-      const data = await res.json();
-if (res.ok) {
-
-  const user = data.user || data;
-
-  localStorage.setItem("token", data.token || "");
-  localStorage.setItem("userName", user.name || "");
-  localStorage.setItem("userEmail", user.email || "");
-
-  localStorage.setItem("userInfo", JSON.stringify(user));
-
-  showAlert("Registration successful!", "success");
-
-  setTimeout(() => {
-    window.location.href = "dashboard.html";
-  }, 1000);
-
-} else {
-      showAlert(data.message || "Registration failed", "danger");
-      }
-
-    } catch (error) {
-      alert("Server error. Is backend running?");
+    if (!raw) {
+        alert("No diagnosis data found.");
+        window.location.href = "dashboard.html";
+        return;
     }
-  });
 
+    const data = JSON.parse(raw);
+
+    // Emergency Box
+    const emergencyBox = document.getElementById("emergencyBox");
+    emergencyBox.style.display = data.emergency ? "block" : "none";
+
+    const $ = id => document.getElementById(id);
+
+    // User Info
+    $("userName").innerText = data.userName || "Guest";
+    $("userEmail").innerText = localStorage.getItem("userEmail") || "-";
+    $("checkDate").innerText = new Date().toLocaleString();
+
+    const container = $("resultsContainer");
+    container.innerHTML = "";
+
+    const results = data.results || [];
+
+    if (results.length === 0) {
+        container.innerHTML = "<p>No diagnosis results available.</p>";
+        return;
+    }
+
+    results.forEach((r, index) => {
+
+        let color = "secondary";
+
+        if (r.severity === "High") color = "danger";
+        else if (r.severity === "Moderate") color = "warning";
+        else if (r.severity === "Low") color = "success";
+
+        const card = document.createElement("div");
+        card.className = `card mb-3 p-3 border-start border-4 border-${color}`;
+
+        card.innerHTML = `
+            <h5>Diagnosis ${index + 1}: ${r.diagnosis}</h5>
+            <p><strong>Confidence:</strong> ${r.confidence}</p>
+            <p><strong>Severity:</strong> ${r.severity}</p>
+            <p>
+                <strong>Risk Level:</strong>
+                <span class="badge bg-${color}">
+                    ${r.riskLevel}
+                </span>
+            </p>
+            <p><strong>Medicines:</strong> ${r.medicines?.join(", ") || "Consult Doctor"}</p>
+            <p><strong>Precautions:</strong> ${r.precautions?.join(", ") || "-"}</p>
+        `;
+
+        container.appendChild(card);
+    });
 });
+
+// ===============================
+// Logout
+// ===============================
+async function logout() {
+    try {
+        await apiFetch("/api/users/logout", {
+            method: "POST"
+        });
+    } catch (error) {
+        console.error("Logout error:", error);
+    }
+
+    localStorage.clear();
+    window.location.href = "Log.html";
+}

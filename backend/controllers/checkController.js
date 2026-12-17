@@ -211,7 +211,7 @@ export const getUserHistory = async (req, res) => {
 ====================================================== */
 export const getUserLastCheck = async (req, res) => {
   try {
-    const userId = req.params.userId;
+    const userId = req.user._id;
 
     const lastCheck = await Check.findOne({ userId })
       .sort({ createdAt: -1 });
@@ -227,7 +227,6 @@ export const getUserLastCheck = async (req, res) => {
       success: true,
       data: lastCheck
     });
-
   } catch (err) {
     res.status(500).json({
       success: false,

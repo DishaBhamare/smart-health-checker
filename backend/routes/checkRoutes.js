@@ -14,7 +14,7 @@ const router = express.Router();
 router.post("/check", protect, checkSymptoms);
 
 // Get last check of specific user
-router.get("/last/:userId", protect, getUserLastCheck);
+router.get("/last", protect, getUserLastCheck);
 
 // 🔥 Get full history of logged-in user
 router.get("/history", protect, getUserHistory);
