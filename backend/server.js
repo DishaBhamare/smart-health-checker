@@ -40,6 +40,9 @@ console.log("USER ROUTES REGISTERED");
 app.get('/test-route', (req, res) => {
   res.send("TEST ROUTE WORKING");
 });
+app.get('/api/users/test', (req, res) => {
+  res.send("USER API ROUTE WORKING");
+});
 app.use('/api/checks', checkRoutes);
 
 // Health check
