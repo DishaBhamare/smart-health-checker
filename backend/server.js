@@ -36,6 +36,10 @@ const PORT = process.env.PORT || 5000;
 
 // API routes
 app.use('/api/users', userRoutes);
+console.log("USER ROUTES REGISTERED");
+app.get('/test-route', (req, res) => {
+  res.send("TEST ROUTE WORKING");
+});
 app.use('/api/checks', checkRoutes);
 
 // Health check
