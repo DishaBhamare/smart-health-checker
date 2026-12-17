@@ -1,77 +1,60 @@
 
 document.addEventListener("DOMContentLoaded", () => {
-    const raw = localStorage.getItem("diagnosisResult");
 
-    if (!raw) {
-        alert("No diagnosis data found.");
-        window.location.href = "dashboard.html";
-        return;
+    const registerForm = document.getElementById("registerForm");
+    const alertBox = document.getElementById("alertBox");
+
+    function showAlert(message, type) {
+        alertBox.textContent = message;
+        alertBox.className = `alert alert-${type} text-center`;
     }
 
-    const data = JSON.parse(raw);
+    registerForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
 
-    // Emergency Box
-    const emergencyBox = document.getElementById("emergencyBox");
-    emergencyBox.style.display = data.emergency ? "block" : "none";
+        const name = document.getElementById("name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value.trim();
 
-    const $ = id => document.getElementById(id);
+        if (!name || !email || !password) {
+            showAlert("Please fill in all fields.", "danger");
+            return;
+        }
 
-    // User Info
-    $("userName").innerText = data.userName || "Guest";
-    $("userEmail").innerText = localStorage.getItem("userEmail") || "-";
-    $("checkDate").innerText = new Date().toLocaleString();
+        try {
+            const response = await apiFetch("/api/users/register", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    name,
+                    email,
+                    password
+                })
+            });
 
-    const container = $("resultsContainer");
-    container.innerHTML = "";
+            const data = await response.json();
 
-    const results = data.results || [];
+            if (!response.ok) {
+                showAlert(data.message || "Registration failed.", "danger");
+                return;
+            }
 
-    if (results.length === 0) {
-        container.innerHTML = "<p>No diagnosis results available.</p>";
-        return;
-    }
+            // Store non-sensitive user information
+            localStorage.setItem("userName", data.name);
+            localStorage.setItem("userEmail", data.email);
 
-    results.forEach((r, index) => {
+            showAlert("Registration successful! Redirecting...", "success");
 
-        let color = "secondary";
+            setTimeout(() => {
+                window.location.href = "dashboard.html";
+            }, 1000);
 
-        if (r.severity === "High") color = "danger";
-        else if (r.severity === "Moderate") color = "warning";
-        else if (r.severity === "Low") color = "success";
-
-        const card = document.createElement("div");
-        card.className = `card mb-3 p-3 border-start border-4 border-${color}`;
-
-        card.innerHTML = `
-            <h5>Diagnosis ${index + 1}: ${r.diagnosis}</h5>
-            <p><strong>Confidence:</strong> ${r.confidence}</p>
-            <p><strong>Severity:</strong> ${r.severity}</p>
-            <p>
-                <strong>Risk Level:</strong>
-                <span class="badge bg-${color}">
-                    ${r.riskLevel}
-                </span>
-            </p>
-            <p><strong>Medicines:</strong> ${r.medicines?.join(", ") || "Consult Doctor"}</p>
-            <p><strong>Precautions:</strong> ${r.precautions?.join(", ") || "-"}</p>
-        `;
-
-        container.appendChild(card);
+        } catch (error) {
+            console.error("Registration error:", error);
+            showAlert("Server error. Please try again.", "danger");
+        }
     });
+
 });
-
-// ===============================
-// Logout
-// ===============================
-async function logout() {
-    try {
-        await apiFetch("/api/users/logout", {
-            method: "POST"
-        });
-    } catch (error) {
-        console.error("Logout error:", error);
-    }
-
-    localStorage.clear();
-    window.location.href = "Log.html";
-}
